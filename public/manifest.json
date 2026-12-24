@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Zen Auto Tabs",
-  "version": "0.5.0",
-  "description": "URL に合わせて通常タブを既存の Zen フォルダに振り分けます。",
+  "version": "1.0.0",
+  "description": "Zen Browser の通常タブをURLに応じて既存のフォルダに振り分け、ピン留めします。",
   "permissions": ["tabs", "tabGroups", "storage"],
   "incognito": "not_allowed",
   "browser_specific_settings": {
@@ -10,7 +10,8 @@
       "id": "zen-auto-tabs-phase2@local.invalid",
       "data_collection_permissions": {
         "required": ["none"]
-      }
+      },
+      "strict_min_version": "142.0"
     }
   },
   "background": {
@@ -18,7 +19,8 @@
     "persistent": true
   },
   "browser_action": {
-    "default_title": "Zen Auto Tabs の設定"
+    "default_title": "Zen Auto Tabs の設定",
+    "default_icon": "icon.svg"
   },
   "options_ui": {
     "page": "options.html",
@@ -37,5 +39,10 @@
       },
       "description": "Zen フォルダをすべて展開する"
     }
+  },
+  "homepage_url": "https://github.com/Hero-exe/zen-auto-tabs",
+  "icons": {
+    "48": "icon.svg",
+    "96": "icon.svg"
   }
 }

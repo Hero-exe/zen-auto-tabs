@@ -9,4 +9,7 @@ await build({
   format: "iife",
   charset: "utf8",
 });
-await cp("public", "dist", { recursive: true });
+for (const file of ["manifest.json", "icon.svg", "options.html", "style.css"]) {
+  await cp(`public/${file}`, `dist/${file}`);
+}
+await cp("LICENSE", "dist/LICENSE");

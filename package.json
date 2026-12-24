@@ -9,7 +9,8 @@
     "test": "vitest run",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "release": "pnpm check && python3 package.py && pnpm dlx web-ext@9.4.0 lint --source-dir dist --warnings-as-errors"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
