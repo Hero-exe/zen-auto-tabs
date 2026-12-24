@@ -1,11 +1,13 @@
 import { loadConfig } from "./config";
 import { applyMoves, type Move, previewMoves, setCollapsed } from "./management";
+import { matches, selection } from "./search";
 
 export function setupManagement(hasChanges: () => boolean) {
   const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const dialog = element<HTMLDialogElement>("review");
   const list = element("candidates");
   const feedback = element("feedback");
+  const search = element<HTMLInputElement>("tab-search");
   const all = element<HTMLInputElement>("all");
   const button = (id: string) => element<HTMLButtonElement>(id);
   const apply = button("apply");
@@ -47,15 +49,35 @@ export function setupManagement(hasChanges: () => boolean) {
       list.append(row);
       return check;
     });
+    search.value = "";
+    let visible = moves.map(() => true);
     function update() {
-      const count = checks.filter((c) => c.checked).length;
-      all.checked = count === checks.length;
-      all.indeterminate = count > 0 && !all.checked;
-      apply.disabled = !count;
-      apply.textContent = `${count}件を移動`;
+      const { total, shown, selected } = selection(
+        checks.map((c) => c.checked),
+        visible,
+      );
+      all.disabled = !shown;
+      all.checked = !!shown && selected === shown;
+      all.indeterminate = selected > 0 && selected < shown;
+      element("no-tabs").hidden = !!shown;
+      element("selection").textContent =
+        `全${moves.length}件中 ${total}件選択${total > selected ? `（非表示 ${total - selected}件）` : ""}`;
+      apply.disabled = !total;
+      apply.textContent = `${total}件を移動`;
     }
+    search.oninput = () => {
+      visible = moves.map((m, i) => {
+        const url = new URL(m.url);
+        const show = matches(search.value, m.title, url.host + url.pathname, m.folder);
+        (list.children[i] as HTMLElement).hidden = !show;
+        return show;
+      });
+      update();
+    };
     all.onchange = () => {
-      for (const check of checks) check.checked = all.checked;
+      checks.forEach((check, i) => {
+        if (visible[i]) check.checked = all.checked;
+      });
       update();
     };
     list.onchange = update;
@@ -99,6 +121,8 @@ export function setupManagement(hasChanges: () => boolean) {
   button("cancel").onclick = () => dialog.close();
   dialog.onclose = () => {
     list.replaceChildren();
+    search.oninput = null;
+    search.value = "";
     apply.onclick = all.onchange = list.onchange = null;
   };
   for (const action of ["collapse", "expand"]) {
@@ -108,9 +132,17 @@ export function setupManagement(hasChanges: () => boolean) {
         const { changed, failed } = await setCollapsed(windowId, fold);
         feedback.textContent = `${changed}件のフォルダを${fold ? "折りたたみ" : "展開し"}ました。${failed ? `失敗 ${failed}件` : ""}`;
       });
-    browser.commands.getAll().then((commands) => {
-      const key = commands.find((c) => c.name === action)?.shortcut;
-      if (key) button(action).title = key;
-    });
   }
+  void Promise.all([browser.commands.getAll(), browser.runtime.getPlatformInfo()]).then(
+    ([commands, platform]) => {
+      for (const action of ["collapse", "expand"]) {
+        const key = commands.find((c) => c.name === action)?.shortcut;
+        if (!key) continue;
+        const label =
+          platform.os === "mac" ? key.replace("Alt+", "⌥ ").replace("Shift+", "⇧ ") : key;
+        button(action).title = label;
+        button(action).dataset.key = label;
+      }
+    },
+  );
 }

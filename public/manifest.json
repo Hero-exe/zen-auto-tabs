@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Zen Auto Tabs",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "URL に合わせて通常タブを既存の Zen フォルダに振り分けます。",
   "permissions": ["tabs", "tabGroups", "storage"],
   "incognito": "not_allowed",

@@ -2,6 +2,7 @@ import { type Config, loadConfig, saveConfig } from "./config";
 import { setupManagement } from "./controls";
 import { type Block, blocks, compile, parseLines } from "./editor";
 import { folders, matchRule, type Pattern, type Rule } from "./rules";
+import { matches, matchesFilter } from "./search";
 
 function get<T extends HTMLElement>(selector: string, root: ParentNode = document): T {
   const element = root.querySelector<T>(selector);
@@ -32,6 +33,87 @@ const folder = (card: HTMLElement) => get<HTMLSelectElement>("select", card);
 const patterns = (card: HTMLElement) => get<HTMLTextAreaElement>("textarea", card);
 const toggle = (card: HTMLElement) => get<HTMLInputElement>("input", card);
 
+const search = get<HTMLInputElement>("#search");
+const filter = get<HTMLSelectElement>("#filter");
+const clear = get<HTMLButtonElement>("#clear");
+const undo = get<HTMLButtonElement>("#undo");
+const jump = get<HTMLButtonElement>("#jump");
+const deleted: { card: HTMLElement; index: number }[] = [];
+let statusTimer: number | undefined;
+
+function expand(card: HTMLElement, open: boolean) {
+  get(".fields", card).hidden = !open;
+  get(".summary", card).hidden = open;
+  get(".edit", card).setAttribute("aria-expanded", String(open));
+}
+function show(card: HTMLElement) {
+  clearFilters();
+  expand(card, true);
+  patterns(card).focus();
+  card.scrollIntoView({ block: "center" });
+}
+function clearFilters() {
+  search.value = "";
+  filter.value = "all";
+  applyFilters();
+}
+function applyFilters(editing?: HTMLElement) {
+  const list = cards();
+  const active = !!search.value.trim() || filter.value !== "all";
+  let shown = 0;
+  list.forEach((card, index) => {
+    const visible =
+      card === editing ||
+      (matches(search.value, folder(card).value, patterns(card).value) &&
+        matchesFilter(filter.value, toggle(card).checked, card.dataset.attention === "true"));
+    card.hidden = !visible;
+    if (visible) shown++;
+    get<HTMLButtonElement>(".up", card).disabled = active || index === 0;
+    get<HTMLButtonElement>(".down", card).disabled = active || index === list.length - 1;
+    get(".grip", card).draggable = !active;
+  });
+  clear.hidden = !active;
+  get("#no-results").hidden = !list.length || !!shown;
+  get("#count").textContent = active
+    ? `${shown} / ${list.length} 件 ・ 並べ替えは解除後`
+    : `${list.length} ルール ・ ${list.filter((c) => toggle(c).checked).length} 件有効`;
+}
+function summarize(card: HTMLElement) {
+  const name = folder(card).value;
+  const lines = patterns(card)
+    .value.split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const title = get(".name", card);
+  title.textContent = name || "新しいルール";
+  title.title = title.textContent;
+  card.style.setProperty(
+    "--accent",
+    ["#9184f8", "#4ab49d", "#df9262", "#619fea", "#d97ea5"][(name.codePointAt(0) ?? 0) % 5],
+  );
+  get(".badge", card).textContent = toggle(card).checked ? `${lines.length} 条件` : "オフ";
+  const summary = get(".summary", card);
+  summary.replaceChildren();
+  const values = lines.slice(0, 3);
+  if (lines.length > 3) values.push(`＋${lines.length - 3}件`);
+  for (const line of values) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = line;
+    chip.title = line;
+    summary.append(chip);
+  }
+}
+search.oninput = filter.onchange = () => applyFilters();
+clear.onclick = clearFilters;
+undo.onclick = () => {
+  const item = deleted.pop();
+  if (!item) return;
+  rows.insertBefore(item.card, rows.children.item(item.index));
+  choices(item.card, folder(item.card).value);
+  changed();
+  show(item.card);
+};
 function choices(card: HTMLElement, value: string) {
   const select = folder(card);
   select.replaceChildren(new Option("フォルダを選択", ""));
@@ -51,14 +133,22 @@ function append(block: Block = { folder: "", text: "", disabled: false }) {
   patterns(card).value = block.text;
   patterns(card).rows = Math.min(6, Math.max(2, block.text.split("\n").length));
   toggle(card).checked = !block.disabled;
+  get(".edit", card).onclick = () => expand(card, get(".fields", card).hidden);
+  expand(card, !block.folder);
+  summarize(card);
   get(".up", card).onclick = () => move(card, card.previousElementSibling);
   get(".down", card).onclick = () =>
     move(card, card.nextElementSibling?.nextElementSibling ?? null);
   get(".delete", card).onclick = () => {
+    deleted.push({ card, index: cards().indexOf(card) });
     card.remove();
     changed();
   };
   get(".grip", card).ondragstart = (e) => {
+    if (!clear.hidden) {
+      e.preventDefault();
+      return;
+    }
     dragging = card;
     e.dataTransfer?.setData("text/plain", "rule");
   };
@@ -92,6 +182,8 @@ function preview(
 ) {
   const raw = probe.value.trim();
   result.textContent = "";
+  jump.hidden = true;
+  jump.onclick = null;
   if (!raw) return;
 
   if (invalid) {
@@ -113,6 +205,8 @@ function preview(
     const card = owners.get(rule);
     if (!card) return;
     card.classList.add("match");
+    jump.hidden = false;
+    jump.onclick = () => show(card);
     const available = names.includes(rule.folder);
     result.textContent = `#${get(".number", card).textContent} → ${rule.folder}${available ? (enabled.checked ? "" : "（手動整理のみ）") : "（候補外のため移動なし）"}`;
   } catch {
@@ -120,7 +214,7 @@ function preview(
   }
 }
 
-function inspect(validate = false) {
+function inspect(validate = false, editing?: HTMLElement) {
   const list = cards();
   const rules: Rule[] = [];
   const owners = new Map<Rule, HTMLElement>();
@@ -138,24 +232,25 @@ function inspect(validate = false) {
   list.forEach((card, index) => {
     card.classList.remove("match");
     get(".number", card).textContent = String(index + 1).padStart(2, "0");
-    get<HTMLButtonElement>(".up", card).disabled = index === 0;
-    get<HTMLButtonElement>(".down", card).disabled = index === list.length - 1;
+
     const name = folder(card).value;
     const text = patterns(card).value;
     const warning = get(".warning", card);
     warning.textContent =
       name && !names.includes(name) ? "候補外のフォルダです。このウィンドウでは移動しません。" : "";
+    card.dataset.attention = String(!name || !names.includes(name));
     try {
       for (const rule of compile({ folder: name, text, disabled: !toggle(card).checked })) {
         rules.push(rule);
         owners.set(rule, card);
       }
     } catch (e) {
+      card.dataset.attention = "true";
       firstError ??= name ? patterns(card) : folder(card);
       if (validate || text.trim()) warning.textContent = e instanceof Error ? e.message : String(e);
     }
   });
-  get("#count").textContent = `${list.length} ルール ・ ${rules.length} 条件`;
+  applyFilters(editing);
   get("#empty").hidden = !!list.length;
   preview(rules, exclusions, owners, !!firstError);
   return { rules, exclusions, firstError };
@@ -164,15 +259,20 @@ function inspect(validate = false) {
 function buttons() {
   reset.disabled = !dirty || submitting;
   save.disabled = !dirty || submitting;
+  undo.hidden = !deleted.length;
+  undo.disabled = submitting;
+  get("footer").hidden = !dirty && !status.textContent;
 }
-function changed() {
+function changed(editing?: HTMLElement) {
+  window.clearTimeout(statusTimer);
   dirty = true;
   revision++;
   status.textContent = "未保存の変更があります";
   buttons();
-  inspect();
+  inspect(false, editing);
 }
 function render() {
+  deleted.length = 0;
   rows.replaceChildren();
   enabled.checked = saved.enabled;
   exclude.value = (saved.exclusions ?? []).map((p) => p.host + p.path).join("\n");
@@ -204,6 +304,9 @@ async function submit() {
   if (!dirty || submitting) return;
   const { rules, exclusions, firstError } = inspect(true);
   if (firstError) {
+    clearFilters();
+    const card = firstError.closest("article");
+    if (card) expand(card, true);
     firstError.focus();
     status.textContent = "入力内容を確認してください";
     return;
@@ -216,7 +319,12 @@ async function submit() {
     await saveConfig(next);
     saved = next;
     if (current === revision) {
+      deleted.length = 0;
       dirty = false;
+      statusTimer = window.setTimeout(() => {
+        status.textContent = "";
+        buttons();
+      }, 2500);
       status.textContent = "保存しました";
     }
   } catch {
@@ -228,14 +336,20 @@ async function submit() {
 }
 
 add.onclick = () => {
+  clearFilters();
   const card = append();
   changed();
   folder(card).focus();
   card.scrollIntoView({ block: "nearest" });
 };
-exclude.oninput = changed;
-rows.oninput = changed;
-enabled.oninput = changed;
+exclude.oninput = () => changed();
+rows.oninput = (event) => {
+  const card = (event.target as HTMLElement).closest("article");
+  if (card) summarize(card);
+  changed(card ?? undefined);
+};
+get("#start").onclick = () => add.click();
+enabled.oninput = () => changed();
 probe.oninput = () => inspect();
 reset.onclick = render;
 save.onclick = submit;
@@ -244,6 +358,28 @@ window.addEventListener("beforeunload", (e) => {
   if (dirty) e.preventDefault();
 });
 document.onkeydown = (e) => {
+  if (get<HTMLDialogElement>("#review").open) return;
+  if (e.key === "Escape" && document.activeElement === search) {
+    e.preventDefault();
+    clearFilters();
+    return;
+  }
+  if (
+    e.key === "/" &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.isComposing &&
+    !(
+      e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLTextAreaElement ||
+      e.target instanceof HTMLSelectElement
+    )
+  ) {
+    e.preventDefault();
+    search.focus();
+    return;
+  }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
     void submit();
@@ -258,4 +394,5 @@ async function init() {
 }
 init().catch(() => {
   status.textContent = "設定を読み込めませんでした。画面を再読み込みしてください。";
+  buttons();
 });
