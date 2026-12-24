@@ -1,0 +1,16 @@
+:root{color-scheme:light dark;--accent:light-dark(#116453,#85dec6);--line:light-dark(#cedbd5,#45514e)}
+body{margin:0;background:light-dark(#f6f8f5,#18201f);color:light-dark(#1d332d,#eef6f0);font:15px/1.8 system-ui}
+main{width:min(760px,92%);margin:7vh auto}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:15px;border-bottom:1px solid var(--line);padding:18px 0}
+header b{letter-spacing:.15em;color:var(--accent)}
+h1{font-size:28px;margin:32px 0 0}
+p,aside{margin:15px 0 24px}
+aside{opacity:.8;font-size:13px}
+.row{display:grid;grid-template-columns:1.4fr 1fr auto auto;gap:8px;margin-bottom:10px}
+input,select,button{min-width:0;font:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 12px;accent-color:var(--accent)}
+button{cursor:pointer;background:transparent;color:var(--accent);font-weight:600}
+button:hover{border-color:var(--accent)}
+footer{border:0;border-top:1px solid var(--line)}
+#save{background:var(--accent);color:light-dark(white,#132f26);padding-inline:32px}
+code{color:var(--accent)}
+@media(max-width:540px){.row{grid-template-columns:1fr auto auto}.row input{grid-column:1/-1}}

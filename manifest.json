@@ -1,0 +1,12 @@
+{
+  "manifest_version": 2,
+  "name": "Zen Auto Tabs",
+  "version": "0.2.0",
+  "description": "URL に合わせて通常タブを既存の Zen フォルダに振り分けます。",
+  "permissions": ["tabs", "tabGroups", "storage"],
+  "incognito": "not_allowed",
+  "browser_specific_settings": {"gecko": {"id": "zen-auto-tabs-phase2@local.invalid", "data_collection_permissions": {"required": ["none"]}}},
+  "background": {"scripts": ["rules.js", "background.js"]},
+  "browser_action": {"default_title": "Zen Auto Tabs の設定"},
+  "options_ui": {"page": "options.html", "open_in_tab": true}
+}

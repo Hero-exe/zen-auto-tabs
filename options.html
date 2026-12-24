@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>Zen Auto Tabs</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <header><b>ZEN AUTO TABS</b><label><input id="enabled" type="checkbox" checked> 自動振り分け</label></header>
+  <h1>振り分けルール</h1>
+  <p>上から順に判定し、最初に一致したフォルダにタブを移します。<br>移動したタブは Zen によって<strong>ピン留め</strong>されます。</p>
+  <form>
+    <div id="rows"></div>
+    <button id="add" type="button">＋ ルールを追加</button>
+    <p>例　<code>github.com</code> はサブドメインも含みます。<br>
+    <code>github.com/zen-browser</code> ならそのパスと配下だけが対象です。</p>
+    <aside>候補には、このウィンドウで同名のグループがない標準色のフォルダを表示します。別のワークスペースの候補も含む場合があります。フォルダを作成・変更したら、保存後にこの画面を再読み込みしてください。</aside>
+    <footer><output role="status"></output><button id="save" disabled>保存</button></footer>
+  </form>
+</main>
+<template>
+  <div class="row">
+    <input aria-label="ドメインとパス" placeholder="例　github.com" required>
+    <select aria-label="振り分け先" required><option value="">フォルダを選択</option></select>
+    <button type="button" title="上へ移動">↑</button>
+    <button type="button" title="削除">削除</button>
+  </div>
+</template>
+<script src="rules.js"></script>
+<script src="options.js"></script>
+</html>
