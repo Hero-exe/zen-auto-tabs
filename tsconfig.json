@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["firefox-webext-browser"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src", "tests"]
+}

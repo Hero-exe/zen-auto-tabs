@@ -1,0 +1,4 @@
+{
+  "files": { "includes": ["src/**", "tests/**", "*.json", "build.mjs", "public/manifest.json"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 }
+}
