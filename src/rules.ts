@@ -2,6 +2,8 @@ export interface Rule {
   host: string;
   path: string;
   folder: string;
+  disabled?: boolean;
+  start?: boolean;
 }
 type Tab = Partial<
   Pick<
@@ -38,13 +40,17 @@ export function eligible(tab: Tab): tab is Tab & { url: string } {
 
 export function destination(tab: Tab, rules: readonly Rule[]) {
   if (!eligible(tab)) return;
-  const url = new URL(tab.url);
+  return matchRule(new URL(tab.url), rules)?.folder;
+}
+
+export function matchRule(url: URL, rules: readonly Rule[]) {
   const host = url.hostname.replace(/\.$/, "");
   return rules.find(
     (r) =>
+      !r.disabled &&
       (host === r.host || host.endsWith(`.${r.host}`)) &&
       (url.pathname === r.path || url.pathname.startsWith(`${r.path}/`)),
-  )?.folder;
+  );
 }
 
 export function folders<T extends Group>(groups: readonly T[]) {
