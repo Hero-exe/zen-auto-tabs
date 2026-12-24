@@ -91,3 +91,25 @@ html{scroll-padding-bottom:110px}
  .number{min-width:26px}
  footer .actions button{padding-inline:10px}
 }
+.manage{padding:16px 20px;margin-bottom:24px}
+.manage h2{margin:0}
+.manage p{max-width:430px;margin:3px 0 0}
+.manage .bar,.manage .actions,dialog .actions{flex-wrap:wrap}
+.manage button{padding:8px 11px;font-size:13px}
+#organize{color:var(--ink);background:var(--soft);border-color:transparent}
+#feedback:not(:empty){display:block;margin-top:10px;font-weight:600;color:var(--ink)}
+#exceptions{padding:14px 18px}
+#exceptions summary{font-weight:600}
+#excluded-count{color:var(--sub);margin-left:6px}
+#exceptions p{margin:10px 0;display:block}
+dialog{width:min(610px,94vw);max-height:85vh;padding:22px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+dialog::backdrop{background:#0b0d1c9c}
+dialog .actions{justify-content:flex-end}
+dialog input{accent-color:var(--ink);width:16px;height:16px;margin:0}
+dialog label{display:flex;align-items:center;gap:12px;padding:12px 2px;cursor:pointer}
+.all{margin-top:8px;font-weight:600}
+#candidates{overflow:auto;max-height:42vh;border-block:1px solid var(--line);margin-bottom:18px}
+#candidates label{display:grid;grid-template-columns:16px minmax(0,1fr) minmax(0,30%);overflow-wrap:anywhere}
+#candidates label+label{border-top:1px solid var(--line)}
+#candidates b{color:var(--ink)}
+#candidates small{display:block;margin:0}

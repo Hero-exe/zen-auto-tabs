@@ -17,6 +17,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("window", globalThis);
   vi.stubGlobal("browser", {
+    commands: { onCommand: { addListener: vi.fn() } },
     browserAction: { onClicked: { addListener: vi.fn() } },
     storage: { local: { get }, onChanged: { addListener: changed } },
     tabs: {

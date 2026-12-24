@@ -1,6 +1,8 @@
-export interface Rule {
+export interface Pattern {
   host: string;
   path: string;
+}
+export interface Rule extends Pattern {
   folder: string;
   disabled?: boolean;
   start?: boolean;
@@ -38,12 +40,17 @@ export function eligible(tab: Tab): tab is Tab & { url: string } {
   );
 }
 
-export function destination(tab: Tab, rules: readonly Rule[]) {
+export function destination(tab: Tab, rules: readonly Rule[], exclusions?: readonly Pattern[]) {
   if (!eligible(tab)) return;
-  return matchRule(new URL(tab.url), rules)?.folder;
+  const url = new URL(tab.url);
+  if (exclusions && matchRule(url, exclusions)) return;
+  return matchRule(url, rules)?.folder;
 }
 
-export function matchRule(url: URL, rules: readonly Rule[]) {
+export function matchRule<T extends Pattern & { disabled?: boolean }>(
+  url: URL,
+  rules: readonly T[],
+) {
   const host = url.hostname.replace(/\.$/, "");
   return rules.find(
     (r) =>

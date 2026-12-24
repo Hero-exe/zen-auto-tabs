@@ -1,4 +1,4 @@
-import { parse, type Rule } from "./rules";
+import { type Pattern, parse, type Rule } from "./rules";
 
 export interface Block {
   folder: string;
@@ -21,20 +21,25 @@ export function blocks(rules: Rule[]): Block[] {
 
 export function compile(block: Block): Rule[] {
   if (!block.folder) throw new Error("振り分け先を選択してください。");
-  const rules: Rule[] = [];
-  for (const [index, line] of block.text.split(/\r?\n/).entries()) {
+  const patterns = parseLines(block.text);
+  if (!patterns.length) throw new Error("ドメインを1件以上入力してください。");
+  return patterns.map((pattern, index) => ({
+    ...pattern,
+    folder: block.folder,
+    ...(block.disabled ? { disabled: true } : {}),
+    ...(index === 0 ? { start: true } : {}),
+  }));
+}
+
+export function parseLines(text: string) {
+  const patterns: Pattern[] = [];
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
     try {
-      rules.push({
-        ...parse(line),
-        folder: block.folder,
-        ...(block.disabled ? { disabled: true } : {}),
-        ...(rules.length === 0 ? { start: true } : {}),
-      });
+      patterns.push(parse(line));
     } catch {
       throw new Error(`${index + 1}行目を確認してください。ドメインとパスだけを指定します。`);
     }
   }
-  if (!rules.length) throw new Error("ドメインを1件以上入力してください。");
-  return rules;
+  return patterns;
 }

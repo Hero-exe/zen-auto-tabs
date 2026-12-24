@@ -1,6 +1,7 @@
-import { loadConfig, saveConfig } from "./config";
-import { type Block, blocks, compile } from "./editor";
-import { folders, matchRule, type Rule } from "./rules";
+import { type Config, loadConfig, saveConfig } from "./config";
+import { setupManagement } from "./controls";
+import { type Block, blocks, compile, parseLines } from "./editor";
+import { folders, matchRule, type Pattern, type Rule } from "./rules";
 
 function get<T extends HTMLElement>(selector: string, root: ParentNode = document): T {
   const element = root.querySelector<T>(selector);
@@ -18,7 +19,9 @@ const probe = get<HTMLInputElement>("#probe");
 const result = get("#result");
 const template = get<HTMLTemplateElement>("template");
 let names: string[] = [];
-let saved = { enabled: true, rules: [] as Rule[] };
+let saved: Config = { enabled: true, rules: [] };
+const exclude = get<HTMLTextAreaElement>("#exclude");
+const exceptions = get<HTMLDetailsElement>("#exceptions");
 let dirty = false;
 let submitting = false;
 let dragging: HTMLElement | undefined;
@@ -81,14 +84,16 @@ function append(block: Block = { folder: "", text: "", disabled: false }) {
   return card;
 }
 
-function preview(rules: Rule[], owners: Map<Rule, HTMLElement>, invalid: boolean) {
+function preview(
+  rules: Rule[],
+  exclusions: Pattern[],
+  owners: Map<Rule, HTMLElement>,
+  invalid: boolean,
+) {
   const raw = probe.value.trim();
   result.textContent = "";
   if (!raw) return;
-  if (!enabled.checked) {
-    result.textContent = "自動振り分けはオフです";
-    return;
-  }
+
   if (invalid) {
     result.textContent = "入力中のルールを確認してください";
     return;
@@ -96,6 +101,10 @@ function preview(rules: Rule[], owners: Map<Rule, HTMLElement>, invalid: boolean
   try {
     const url = new URL(/^[a-z][\w+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
     if (!["http:", "https:"].includes(url.protocol)) throw Error();
+    if (matchRule(url, exclusions)) {
+      result.textContent = "除外対象 · 通常タブのまま";
+      return;
+    }
     const rule = matchRule(url, rules);
     if (!rule) {
       result.textContent = "一致なし · 通常タブのまま";
@@ -105,7 +114,7 @@ function preview(rules: Rule[], owners: Map<Rule, HTMLElement>, invalid: boolean
     if (!card) return;
     card.classList.add("match");
     const available = names.includes(rule.folder);
-    result.textContent = `#${get(".number", card).textContent} → ${rule.folder}${available ? "" : "（候補外のため移動なし）"}`;
+    result.textContent = `#${get(".number", card).textContent} → ${rule.folder}${available ? (enabled.checked ? "" : "（手動整理のみ）") : "（候補外のため移動なし）"}`;
   } catch {
     result.textContent = "HTTP または HTTPS のURLを入力してください";
   }
@@ -116,6 +125,16 @@ function inspect(validate = false) {
   const rules: Rule[] = [];
   const owners = new Map<Rule, HTMLElement>();
   let firstError: HTMLElement | undefined;
+  let exclusions: Pattern[] = [];
+  get("#exclude-error").textContent = "";
+  try {
+    exclusions = parseLines(exclude.value);
+  } catch (e) {
+    get("#exclude-error").textContent = e instanceof Error ? e.message : String(e);
+    firstError = exclude;
+    if (validate) exceptions.open = true;
+  }
+  get("#excluded-count").textContent = firstError ? "入力エラー" : `${exclusions.length} 件`;
   list.forEach((card, index) => {
     card.classList.remove("match");
     get(".number", card).textContent = String(index + 1).padStart(2, "0");
@@ -138,8 +157,8 @@ function inspect(validate = false) {
   });
   get("#count").textContent = `${list.length} ルール ・ ${rules.length} 条件`;
   get("#empty").hidden = !!list.length;
-  preview(rules, owners, !!firstError);
-  return { rules, firstError };
+  preview(rules, exclusions, owners, !!firstError);
+  return { rules, exclusions, firstError };
 }
 
 function buttons() {
@@ -156,6 +175,7 @@ function changed() {
 function render() {
   rows.replaceChildren();
   enabled.checked = saved.enabled;
+  exclude.value = (saved.exclusions ?? []).map((p) => p.host + p.path).join("\n");
   for (const block of blocks(saved.rules)) append(block);
 
   dirty = false;
@@ -182,13 +202,13 @@ async function syncFolders() {
 
 async function submit() {
   if (!dirty || submitting) return;
-  const { rules, firstError } = inspect(true);
+  const { rules, exclusions, firstError } = inspect(true);
   if (firstError) {
     firstError.focus();
     status.textContent = "入力内容を確認してください";
     return;
   }
-  const next = { enabled: enabled.checked, rules };
+  const next = { enabled: enabled.checked, rules, exclusions };
   const current = revision;
   submitting = true;
   buttons();
@@ -213,6 +233,7 @@ add.onclick = () => {
   folder(card).focus();
   card.scrollIntoView({ block: "nearest" });
 };
+exclude.oninput = changed;
 rows.oninput = changed;
 enabled.oninput = changed;
 probe.oninput = () => inspect();
@@ -232,7 +253,8 @@ async function init() {
   saved = (await loadConfig()) ?? saved;
   await syncFolders();
   render();
-  add.disabled = enabled.disabled = false;
+  add.disabled = enabled.disabled = exclude.disabled = false;
+  setupManagement(() => dirty || submitting);
 }
 init().catch(() => {
   status.textContent = "設定を読み込めませんでした。画面を再読み込みしてください。";

@@ -1,6 +1,7 @@
-import type { Rule } from "./rules";
+import type { Pattern, Rule } from "./rules";
 
-interface Config {
+export interface Config {
+  exclusions?: Pattern[];
   enabled: boolean;
   rules: Rule[];
 }

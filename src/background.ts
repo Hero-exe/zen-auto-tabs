@@ -1,4 +1,5 @@
 import { loadConfig } from "./config";
+import { setCollapsed } from "./management";
 import * as Routing from "./rules";
 
 browser.browserAction.onClicked.addListener(() => browser.runtime.openOptionsPage());
@@ -26,7 +27,7 @@ async function route(id: number) {
   const config = await request;
   if (!config?.enabled || request !== cached) return;
   const tab = await browser.tabs.get(id);
-  const title = Routing.destination(tab, config.rules);
+  const title = Routing.destination(tab, config.rules, config.exclusions);
   if (!title) return;
   const groups = await browser.tabGroups.query({ windowId: tab.windowId });
   const target = Routing.folders(groups).find((g) => g.title === title);
@@ -37,7 +38,7 @@ async function route(id: number) {
     request !== cached ||
     current.windowId !== tab.windowId ||
     current.url !== tab.url ||
-    Routing.destination(current, config.rules) !== title
+    Routing.destination(current, config.rules, config.exclusions) !== title
   )
     return;
   await browser.tabs.group({ groupId: target.id, tabIds: [id] });
@@ -67,3 +68,15 @@ browser.tabs.onUpdated.addListener((id, _change, tab) => schedule(id, tab), {
   properties: ["url", "status"],
 });
 browser.tabs.onRemoved.addListener(cancel);
+
+browser.commands.onCommand.addListener(async (command) => {
+  if (command !== "collapse" && command !== "expand") return;
+  try {
+    const win = await browser.windows.getLastFocused();
+    if (win.id === undefined || win.incognito) return;
+    const { failed } = await setCollapsed(win.id, command === "collapse");
+    if (failed) console.warn("Zen Auto Tabs: 一部のフォルダを操作できませんでした", failed);
+  } catch (error) {
+    console.warn("Zen Auto Tabs: フォルダを操作できませんでした", error);
+  }
+});

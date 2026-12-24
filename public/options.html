@@ -15,10 +15,34 @@
   <div class="heading"><div><h1>振り分けルール</h1><p>上から順に判定し、最初に一致したフォルダにピン留めします。</p></div>
     <button id="add" class="primary" disabled>＋ ルールを追加</button>
   </div>
+  <section class="panel manage" aria-label="タブ管理">
+    <div class="bar">
+      <div><h2>タブ管理</h2><p>このウィンドウの標準色のフォルダが対象です。別のワークスペースも含みます。</p></div>
+      <div class="actions">
+        <button id="collapse" disabled>すべて折りたたむ</button>
+        <button id="expand" disabled>すべて展開</button>
+        <button id="organize" disabled>開いているタブを整理</button>
+      </div>
+    </div>
+    <output id="feedback" role="status"></output>
+  </section>
+  <dialog id="review" aria-labelledby="review-title">
+    <h2 id="review-title">移動するタブを選択</h2>
+    <p>保存済みのルールを使います。自動振り分けがオフでも、選択したタブは移動してピン留めされます。</p>
+    <label class="all"><input id="all" type="checkbox"> すべて選択</label>
+    <div id="candidates"></div>
+    <div class="actions"><button id="cancel">キャンセル</button><button class="primary" id="apply">移動する</button></div>
+  </dialog>
   <div class="layout">
     <section aria-label="ルール一覧">
       <div class="bar tools"><b id="count">読み込み中…</b><button id="refresh" disabled>↻ フォルダを更新</button></div>
       <p id="hint" class="warning" role="status"></p>
+      <details id="exceptions" class="panel">
+        <summary>振り分けから除外 <span id="excluded-count"></span></summary>
+        <p>すべてのルールより優先します。ドメインやパスを1行に1件ずつ入力してください。</p>
+        <textarea id="exclude" aria-label="除外するドメインとパス" rows="3" placeholder="例　github.com/settings" spellcheck="false" disabled></textarea>
+        <div id="exclude-error" class="warning"></div>
+      </details>
       <div id="rows"></div>
       <div id="empty" hidden>まだルールがありません。「＋ ルールを追加」から作成できます。</div>
     </section>

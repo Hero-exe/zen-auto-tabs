@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Zen Auto Tabs",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "URL に合わせて通常タブを既存の Zen フォルダに振り分けます。",
   "permissions": ["tabs", "tabGroups", "storage"],
   "incognito": "not_allowed",
@@ -23,5 +23,19 @@
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
+  },
+  "commands": {
+    "collapse": {
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "Zen フォルダをすべて折りたたむ"
+    },
+    "expand": {
+      "suggested_key": {
+        "default": "Alt+Shift+E"
+      },
+      "description": "Zen フォルダをすべて展開する"
+    }
   }
 }
