@@ -23,18 +23,21 @@ export function parse(input: string) {
   return { host: url.hostname.replace(/\.$/, ""), path: url.pathname.replace(/\/$/, "") };
 }
 
+export function eligible(tab: Tab): tab is Tab & { url: string } {
+  return (
+    !tab.pinned &&
+    !tab.hidden &&
+    !tab.incognito &&
+    !tab.discarded &&
+    tab.groupId === -1 &&
+    tab.status === "complete" &&
+    typeof tab.url === "string" &&
+    /^https?:\/\//i.test(tab.url)
+  );
+}
+
 export function destination(tab: Tab, rules: readonly Rule[]) {
-  if (
-    tab.pinned ||
-    tab.hidden ||
-    tab.incognito ||
-    tab.discarded ||
-    tab.groupId !== -1 ||
-    tab.status !== "complete" ||
-    !tab.url ||
-    !/^https?:\/\//i.test(tab.url)
-  )
-    return;
+  if (!eligible(tab)) return;
   const url = new URL(tab.url);
   const host = url.hostname.replace(/\.$/, "");
   return rules.find(
@@ -45,11 +48,13 @@ export function destination(tab: Tab, rules: readonly Rule[]) {
 }
 
 export function folders<T extends Group>(groups: readonly T[]) {
-  // Zen exposes folders and Firefox groups through the same API.
+  // Firefox の通常グループと同名の場合も、振り分け先を一意に決められない。
+  const counts = new Map<string, number>();
+  for (const { title } of groups) {
+    if (title) counts.set(title, (counts.get(title) ?? 0) + 1);
+  }
   return groups.filter(
     (g): g is T & { title: string } =>
-      !!g.title &&
-      g.color === "zen-workspace-color" &&
-      groups.filter((other) => other.title === g.title).length === 1,
+      !!g.title && g.color === "zen-workspace-color" && counts.get(g.title) === 1,
   );
 }

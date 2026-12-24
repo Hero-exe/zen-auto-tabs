@@ -44,3 +44,13 @@ test("名前が重複せず標準色のフォルダだけを候補にする", ()
   assert.strictEqual(routing.folders([folder, { ...folder }]).length, 0);
   assert.deepEqual(routing.folders([folder, { title: "B", color: "red" }]), [folder]);
 });
+
+test("通常グループと同名のフォルダを除外し候補の順序を保つ", () => {
+  const color = "zen-workspace-color";
+  const a = { title: "A", color };
+  const b = { title: "B", color };
+  assert.deepEqual(
+    routing.folders([b, { title: "X", color }, a, { title: "X", color: "red" }, { color }]),
+    [b, a],
+  );
+});

@@ -9,7 +9,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-esbuild が `src/` の TypeScript を JavaScript に変換し、`public/` の静的ファイルとともに `dist/` に出力します。バックグラウンドページは常駐型です。実行時に外部ライブラリは必要ありません。
+esbuild が `src/` の TypeScript を JavaScript に変換し、`public/` の静的ファイルとともに `dist/` に出力します。バックグラウンドページは常駐型です。振り分け設定は初回の読み込み結果を再利用し、設定が変更されたらキャッシュを破棄します。実行時に外部ライブラリは必要ありません。
 
 ## 一時インストール
 
@@ -43,4 +43,4 @@ esbuild が `src/` の TypeScript を JavaScript に変換し、`public/` の静
 
 - `pnpm typecheck` で TypeScript の型を確認します。
 - `pnpm lint` でコードを検査し、`pnpm format` で整形します。
-- `pnpm test` で振り分けルールをテストします。
+- `pnpm test` で振り分けルールとバックグラウンド処理をテストします。

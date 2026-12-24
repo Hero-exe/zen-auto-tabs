@@ -4,9 +4,27 @@ import * as Routing from "./rules";
 browser.browserAction.onClicked.addListener(() => browser.runtime.openOptionsPage());
 const pending = new Map<number, number>();
 
+// 読み込み途中の Promise も共有し、設定変更前に開始した処理は移動前に中止する。
+let cached: ReturnType<typeof loadConfig> | undefined;
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.config) cached = undefined;
+});
+
+function readConfig() {
+  if (!cached) {
+    const request = loadConfig();
+    cached = request;
+    request.catch(() => {
+      if (cached === request) cached = undefined;
+    });
+  }
+  return cached;
+}
+
 async function route(id: number) {
-  const config = await loadConfig();
-  if (!config?.enabled) return;
+  const request = readConfig();
+  const config = await request;
+  if (!config?.enabled || request !== cached) return;
   const tab = await browser.tabs.get(id);
   const title = Routing.destination(tab, config.rules);
   if (!title) return;
@@ -16,6 +34,7 @@ async function route(id: number) {
   // The page or the user's grouping may have changed during the queries.
   const current = await browser.tabs.get(id);
   if (
+    request !== cached ||
     current.windowId !== tab.windowId ||
     current.url !== tab.url ||
     Routing.destination(current, config.rules) !== title
@@ -28,8 +47,9 @@ function cancel(id: number) {
   clearTimeout(pending.get(id));
   pending.delete(id);
 }
-function schedule(id: number) {
+function schedule(id: number, tab: browser.tabs.Tab) {
   cancel(id);
+  if (!Routing.eligible(tab)) return;
   pending.set(
     id,
     window.setTimeout(() => {
@@ -41,9 +61,9 @@ function schedule(id: number) {
   );
 }
 browser.tabs.onCreated.addListener((tab) => {
-  if (tab.id !== undefined) schedule(tab.id);
+  if (tab.id !== undefined) schedule(tab.id, tab);
 });
-browser.tabs.onUpdated.addListener((id, change) => {
-  if (change.url || change.status) schedule(id);
+browser.tabs.onUpdated.addListener((id, _change, tab) => schedule(id, tab), {
+  properties: ["url", "status"],
 });
 browser.tabs.onRemoved.addListener(cancel);
